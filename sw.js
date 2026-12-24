@@ -1,4 +1,4 @@
-const V = 'mb-v21';
+const V = 'mb-v22';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
