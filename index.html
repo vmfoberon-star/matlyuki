@@ -136,7 +136,7 @@ hr{border:0;border-top:1px solid #D4C7AE;margin:2em 0}
   <main id="m"></main>
   <div id="toc"><h2>Оглавление</h2><div id="toclist"></div></div>
   <div id="vp">
-    <h2>Голос чтения <span style="float:right;font-size:11px;opacity:.45;font-weight:400;letter-spacing:0">mb-v39</span></h2><p style="margin:.2em 0 1em"><button id="hardreset" style="font:inherit;font-size:13px;padding:.35em .8em;border:1px solid #bbb;background:#f6f3ec;border-radius:6px">Обновить книгу начисто</button><span style="font-size:12px;opacity:.5;margin-left:.6em">если книга не обновляется</span></p>
+    <h2>Голос чтения <span style="float:right;font-size:11px;opacity:.45;font-weight:400;letter-spacing:0">mb-v40</span></h2><p style="margin:.2em 0 1em"><button id="hardreset" style="font:inherit;font-size:13px;padding:.35em .8em;border:1px solid #bbb;background:#f6f3ec;border-radius:6px">Обновить книгу начисто</button><span style="font-size:12px;opacity:.5;margin-left:.6em">если книга не обновляется</span></p>
     <p class="hint">Голоса берёт само устройство. Если мужского в списке нет — опустите тембр, женский голос станет заметно ниже.</p>
     <h3>Голос</h3>
     <div id="vlist"></div>
@@ -228,6 +228,7 @@ function go(i){
   if(i<0)return cover();
   if(i>=D.ch.length)i=D.ch.length-1;
   cur=i;LS.set('ch',i);
+  if(!autoNav){LS.set('resCh',i);LS.set('resAt',0);try{bi=0;si=0;parts=[];partsFor=-1}catch(e){}}
   const c=D.ch[i];
   TTL.textContent=c.t;
   M.innerHTML='<h2>'+c.t+'</h2>'+c.h
@@ -254,7 +255,7 @@ document.getElementById('btoc').onclick=()=>TOC.classList.toggle('on');
 /* ---- чтение вслух голосом телефона ---- */
 const SAY=document.getElementById('say'),SPD=document.getElementById('spd');
 const TTS=('speechSynthesis' in window);
-let blocks=[],bi=0,reading=false,rate=parseFloat(LS.get('rate','1'))||1,ruVoice=null;
+let blocks=[],bi=0,si=0,parts=[],partsFor=-1,gen=0,reading=false,rate=parseFloat(LS.get('rate','1'))||1,ruVoice=null;
 let ruVoices=[],pitch=parseFloat(LS.get('pitch','0'))||0;
 const MALE=/pavel|\u043f\u0430\u0432\u0435\u043b|yuri|\u044e\u0440|dmitr|\u0434\u043c\u0438\u0442|maxim|\u043c\u0430\u043a\u0441\u0438\u043c|ruslan|\u0440\u0443\u0441\u043b\u0430\u043d|artem|\u0430\u0440\u0442\u0451?\u0435?\u043c|male|\u043c\u0443\u0436/i;
 const PITCHES=[['\u041d\u0438\u0437\u043a\u0438\u0439',0.65],['\u041d\u0438\u0436\u0435',0.8],['\u041e\u0431\u044b\u0447\u043d\u044b\u0439',1],['\u0412\u044b\u0448\u0435',1.2]];
@@ -281,14 +282,14 @@ function drawVoices(){
   ruVoices.forEach(v=>{
     const b=document.createElement('button');b.className='pick'+(ruVoice&&v.voiceURI===ruVoice.voiceURI?' sel':'');
     b.textContent=v.name+(MALE.test(v.name)?' \u2014 \u043c\u0443\u0436\u0441\u043a\u043e\u0439':'');
-    b.onclick=()=>{ruVoice=v;LS.set('voice',v.voiceURI);drawVoices();if(reading){speechSynthesis.cancel();speakNext()}};
+    b.onclick=()=>{ruVoice=v;LS.set('voice',v.voiceURI);drawVoices();if(reading){cancelSpeak();speakNext()}};
     VL.appendChild(b);
   });
   PL.innerHTML='';
   PITCHES.forEach(([lab,val])=>{
     const b=document.createElement('button');b.className='pick'+(Math.abs(pitch-val)<0.01?' sel':'');
     b.textContent=lab;
-    b.onclick=()=>{pitch=val;LS.set('pitch',val);drawVoices();if(reading){speechSynthesis.cancel();speakNext()}};
+    b.onclick=()=>{pitch=val;LS.set('pitch',val);drawVoices();if(reading){cancelSpeak();speakNext()}};
     PL.appendChild(b);
   });
 }
@@ -296,7 +297,7 @@ if(TTS){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
 
 /* ---- ударения: только для чтеца, на экране текст не меняется ---- */
 const ACC=[
- ['Озарич',3],['Азарич',3],['Калинкович',7],['Копаткевич',9],['Петриков',7],['Мозыр',2],
+ ['Озарич',3],['Азарич',3],['Калинкович',4],['Копаткевич',9],['Петриков',7],['Мозыр',2],
  ['Гомел',2],['Коканд',4],['Ситн',2],['Речиц',4],['Горочич',6],['Штаргард',3],
  ['Дудич',2],['Бобруйск',5],['Хив',2],['Наровл',3],['Жлобин',2],['Виттенберг',3],
  ['Сташув',3],['Огородник',5],['Доманович',6],['Азарычы',3],
@@ -403,9 +404,9 @@ const PHON=[
  [/Лейзер/gi,'Ле\u0301йзэр'],
  [/\u2116\s*/g,'номер '],[/\u00a0/g,' '],
  [/(^|[^а-яёА-ЯЁ])([Пп])ол(?![а-яёА-ЯЁ\u0301])/g,'$1$2о\u0301л'],
- [/Калинковичи/g,'Калинко\u0301вичы'],[/Калинковичах/g,'Калинко\u0301вичях'],
+ [/Калинковичи/g,'Кали\u0301нковичы'],[/Калинковичах/g,'Кали\u0301нковичях'],
  [/([Сс])тоят/g,'$1тая\u0301т'],[/Ципейр/g,'Ципэ\u0301йр'],
- [/Калинковичей/g,'Калинко\u0301вичей'],[/Калинковичам/g,'Калинко\u0301вичам'],
+ [/Калинковичей/g,'Кали\u0301нковичей'],[/Калинковичам/g,'Кали\u0301нковичам'],
  [/Меер/gi,'Ме\u0301эр'],
  [/Сейнэ/gi,'Сэйнэ\u0301'],
  [/Шмуэл/gi,'Шмуэ\u0301л'],
@@ -429,10 +430,26 @@ function accent(t){
     t=t.replace(rx,(m,p1,p2)=>p1+(p2.includes('\u0301')?p2:p2.slice(0,k)+'\u0301'+p2.slice(k)));
   return t;
 }
+function cancelSpeak(){gen++;try{speechSynthesis.cancel()}catch(e){}}
 function clearMark(){const e=document.querySelector('.rd');if(e)e.classList.remove('rd')}
 function collect(){
   blocks=Array.from(M.querySelectorAll('h2,h3,p,li,blockquote'))
-    .filter(el=>!el.closest('.nav')&&el.textContent.trim().length>1);
+    .filter(el=>!el.closest('.nav')&&el.textContent.trim().length>1)
+    .filter(el=>!el.querySelector('h2,h3,p,li,blockquote'));
+}
+function sayText(el){
+  const c=el.cloneNode(true);
+  c.querySelectorAll('a').forEach(a=>{
+    const t=(a.textContent||'').trim();
+    if(/^(https?:\/\/|www\.)/i.test(t)||/\.(io|com|org|net|by|ru|il)(\/|$)/i.test(t))a.remove();
+  });
+  let t=(c.textContent||'').replace(/\s+/g,' ').trim();
+  t=t.replace(/https?:\/\/\S+/gi,' ').replace(/\b[\w.-]+\.(?:io|com|org|net|by|ru|il)\/\S*/gi,' ');
+  return t.replace(/\s+/g,' ').trim();
+}
+function blockParts(el){
+  const t=accent(sayText(el));
+  return t.split('\n').map(x=>x.trim()).filter(x=>x.length>0);
 }
 function speakNext(){
   if(!reading)return;
@@ -441,7 +458,8 @@ function speakNext(){
     if(cur<D.ch.length-1){
       autoNav=true;let n=cur+1;
       while(n<D.ch.length-1&&D.ch[n].ns)n++;
-      go(n);autoNav=false;collect();bi=0;LS.set('resCh',cur);LS.set('resAt',0);setTimeout(speakNext,400);return}
+      go(n);autoNav=false;collect();bi=0;si=0;parts=[];partsFor=-1;
+      LS.set('resCh',cur);LS.set('resAt',0);setTimeout(speakNext,400);return}
     stopSay();return;
   }
   const el=blocks[bi];
@@ -449,10 +467,21 @@ function speakNext(){
   const r=el.getBoundingClientRect();
   if(r.top<70||r.bottom>innerHeight-40)
     el.scrollIntoView({block:'center',behavior:'smooth'});
-  const u=new SpeechSynthesisUtterance(accent(el.textContent.replace(/\s+/g,' ').trim()));
+  if(partsFor!==bi){parts=blockParts(el);si=0;partsFor=bi}
+  if(si>=parts.length||!parts.length){
+    bi++;si=0;parts=[];partsFor=-1;
+    LS.set('resCh',cur);LS.set('resAt',bi);return speakNext()}
+  const g=++gen;
+  const u=new SpeechSynthesisUtterance(parts[si]);
   u.lang='ru-RU';if(ruVoice)u.voice=ruVoice;u.rate=rate;u.pitch=pitch||1;
-  u.onend=()=>{bi++;LS.set('resCh',cur);LS.set('resAt',bi);speakNext()};
-  u.onerror=()=>{bi++;setTimeout(speakNext,150)};
+  u.onend=()=>{if(g!==gen)return;
+    si++;
+    if(si>=parts.length){bi++;si=0;parts=[];partsFor=-1}
+    LS.set('resCh',cur);LS.set('resAt',bi);speakNext()};
+  u.onerror=()=>{if(g!==gen)return;
+    si++;
+    if(si>=parts.length){bi++;si=0;parts=[];partsFor=-1}
+    setTimeout(speakNext,150)};
   speechSynthesis.speak(u);
 }
 function startSay(){
@@ -465,20 +494,21 @@ function startSay(){
   collect();if(!blocks.length)return;
   const rc=+LS.get('resCh',-1),ra=+LS.get('resAt',0);
   bi=(rc===cur&&ra>0&&ra<blocks.length)?ra:0;
+  if(partsFor!==bi){parts=[];si=0;partsFor=-1}
   reading=true;SAY.textContent='⏸';SAY.classList.add('on');SPD.classList.add('on');
-  speechSynthesis.cancel();speakNext();
+  cancelSpeak();speakNext();
 }
 function stopSay(){
   if(reading){LS.set('resCh',cur);LS.set('resAt',bi)}
   reading=false;SAY.textContent='▶';SAY.classList.remove('on');SPD.classList.remove('on');
-  clearMark();try{speechSynthesis.cancel()}catch(e){}
+  clearMark();cancelSpeak();
 }
 SAY.onclick=()=>reading?stopSay():startSay();
 SPD.textContent=(rate%1?rate.toFixed(1):rate)+'×';
 SPD.onclick=()=>{const seq=[0.8,0.9,1,1.1,1.25,1.5];
   rate=seq[(seq.indexOf(rate)+1)%seq.length];LS.set('rate',rate);
   SPD.textContent=(rate%1?rate.toFixed(2).replace(/0$/,''):rate)+'×';
-  if(reading){speechSynthesis.cancel();speakNext()}};
+  if(reading){cancelSpeak();speakNext()}};
 const VCE=document.getElementById('vce'),VP=document.getElementById('vp');
 if(TTS&&VCE){VCE.style.display='block';
   VCE.onclick=()=>{drawVoices();VP.classList.add('on')};
